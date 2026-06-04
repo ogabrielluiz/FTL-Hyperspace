@@ -36,8 +36,9 @@ void hs_benchmark_reload_dev();
 
 // --- Autonomy: programmatic game start/continue (so the harness can reset the
 //     environment without a human clicking Continue / New Game) ---
-void hs_benchmark_continue_game();   // load continue.sav (resume the saved run)
-void hs_benchmark_new_game();        // CreateNewGame (fresh run)
+void hs_benchmark_continue_game();   // click Continue (resume the saved run)
+void hs_benchmark_new_game();        // click New Game (start the new-game flow)
+void hs_benchmark_advance_menu();    // step the new-game flow (New Game->CONFIRM->Start)
 
 // --- M3 agent actions (ints only; object lookup done internally) ---
 

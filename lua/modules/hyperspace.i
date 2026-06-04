@@ -475,6 +475,8 @@ void hs_benchmark_reload_dev();
 void hs_benchmark_continue_game();
 %rename("benchmark_new_game") hs_benchmark_new_game;
 void hs_benchmark_new_game();
+%rename("benchmark_advance_menu") hs_benchmark_advance_menu;
+void hs_benchmark_advance_menu();
 
 // ftl_bench M3 agent actions (free functions; ints/bools only).
 %rename("benchmark_jump_to_beacon") hs_benchmark_jump_to_beacon;

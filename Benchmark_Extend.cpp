@@ -149,7 +149,33 @@ void hs_benchmark_new_game()
 {
     CApp* app = Global::GetInstance()->GetCApp();
     if (!app) return;
-    click_menu_button(app->menu.startButton);       // opens the hangar (ship select)
+    click_menu_button(app->menu.startButton);       // opens the new-game flow
+}
+
+// Advance the new-game menu flow by ONE step based on the current screen, clicking
+// the "forward" button via its own window's MouseMove+MouseClick. Call repeatedly
+// (over several ticks) until the run starts: New Game -> CONFIRM (overwrite warning)
+// -> hangar Start. Idempotent-ish: clicking an already-handled screen is harmless.
+void hs_benchmark_advance_menu()
+{
+    CApp* app = Global::GetInstance()->GetCApp();
+    if (!app) return;
+    MainMenu& menu = app->menu;
+    if (!menu.bOpen) return;
+
+    if (menu.confirmNewGame.bOpen) {
+        Globals::Rect& hb = menu.confirmNewGame.yesButton.hitbox;   // CONFIRM
+        int cx = hb.x + hb.w / 2, cy = hb.y + hb.h / 2;
+        menu.confirmNewGame.MouseMove(cx, cy);
+        menu.confirmNewGame.MouseClick(cx, cy);
+    } else if (menu.shipBuilder.bOpen) {
+        Globals::Rect& hb = menu.shipBuilder.startButton.hitbox;    // hangar Start
+        int cx = hb.x + hb.w / 2, cy = hb.y + hb.h / 2;
+        menu.shipBuilder.MouseMove(cx, cy);
+        menu.shipBuilder.MouseClick(cx, cy);
+    } else {
+        click_menu_button(menu.startButton);                        // New Game
+    }
 }
 
 // --- M3 agent actions ---
