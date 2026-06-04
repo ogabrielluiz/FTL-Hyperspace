@@ -34,5 +34,23 @@ const char* hs_benchmark_read_action();
 // relaunching (the in-.dat bridge is a thin bootstrap that calls this).
 void hs_benchmark_reload_dev();
 
+// --- Autonomy: programmatic game start/continue (so the harness can reset the
+//     environment without a human clicking Continue / New Game) ---
+void hs_benchmark_continue_game();   // load continue.sav (resume the saved run)
+void hs_benchmark_new_game();        // CreateNewGame (fresh run)
+
+// --- M3 agent actions (ints only; object lookup done internally) ---
+
+// Jump to connectedLocations[beacon_index] of the current StarMap location.
+bool hs_benchmark_jump_to_beacon(int beacon_index);
+
+// Execute choice [index] of the current location event (applies its consequences
+// via WorldManager::UpdateLocation). Only acts when the choice box is open.
+bool hs_benchmark_choose_event(int index);
+
+// Arm player weapon `weapon_slot`, target room `target_room_id` on ship
+// `target_ship_id` (0=player, 1=enemy), and fire. Single-point (laser/missile).
+bool hs_benchmark_fire_weapon(int weapon_slot, int target_ship_id, int target_room_id);
+
 // Override the output directory (used by harness fixtures / tests). M2-reserved.
 void hs_benchmark_set_observation_path(const char* path);

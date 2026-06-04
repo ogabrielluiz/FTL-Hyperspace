@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <vector>
 #ifdef _WIN32
 #include <windows.h>
 #endif
@@ -115,6 +116,113 @@ void hs_benchmark_reload_dev()
                      std::istreambuf_iterator<char>());
     // runLuaString uses the C luaL_loadbufferx (bypasses the stripped Lua 'load').
     Global::GetInstance()->getLuaContext()->runLuaString(code);
+}
+
+// --- Autonomy: programmatic game start/continue ---
+
+// Click a main-menu button via the game's own MouseClick handler (which goes
+// through Hyperspace's hooks, e.g. hs_continue.sav). More robust than calling
+// WorldManager::LoadGame directly, which skips the menu->game transition.
+static bool click_menu_button(Button& btn)
+{
+    CApp* app = Global::GetInstance()->GetCApp();
+    if (!app) return false;
+    MainMenu& menu = app->menu;
+    if (!menu.bOpen) return false;
+    Globals::Rect& hb = btn.hitbox;
+    int cx = hb.x + hb.w / 2;
+    int cy = hb.y + hb.h / 2;
+    // FTL buttons activate on the hovered button, so set hover (MouseMove) first.
+    menu.MouseMove(cx, cy);
+    menu.MouseClick(cx, cy);
+    return true;
+}
+
+void hs_benchmark_continue_game()
+{
+    CApp* app = Global::GetInstance()->GetCApp();
+    if (!app) return;
+    click_menu_button(app->menu.continueButton);   // resume hs_continue.sav
+}
+
+void hs_benchmark_new_game()
+{
+    CApp* app = Global::GetInstance()->GetCApp();
+    if (!app) return;
+    click_menu_button(app->menu.startButton);       // opens the hangar (ship select)
+}
+
+// --- M3 agent actions ---
+
+bool hs_benchmark_jump_to_beacon(int beacon_index)
+{
+    Global* g = Global::GetInstance();
+    CApp* app = g->GetCApp();
+    if (!app || !app->world || !app->gui) return false;
+    StarMap& starMap = app->world->starMap;          // value member
+    Location* cur = starMap.currentLoc;
+    if (!cur) return false;
+    std::vector<Location*>& connected = cur->connectedLocations;
+    if (beacon_index < 0 || beacon_index >= (int)connected.size()) return false;
+    Location* target = connected[beacon_index];
+    if (!target) return false;
+
+    // Require fuel (the agent sees fuel_count in the observation).
+    ShipManager* player = g->GetShipManager(0);
+    if (player && player->fuel_count <= 0) return false;
+
+    // Trigger a REAL jump the way the game does (CustomEvents.cpp:6881 precedent):
+    // TravelToLocation alone only moves the cursor; setting potentialLoc +
+    // readyToTravel lets the normal StarMap::OnLoop run the full warp / arrival /
+    // event / fuel sequence while the bridge is unpaused for advance_frames.
+    starMap.potentialLoc = target;
+    starMap.readyToTravel = true;
+    starMap.outOfFuel = false;
+    app->gui->waitLocation = false;
+    return true;
+}
+
+bool hs_benchmark_choose_event(int index)
+{
+    CApp* app = Global::GetInstance()->GetCApp();
+    if (!app || !app->gui) return false;
+    if (!app->gui->choiceBoxOpen) return false;       // only act with the choice box open
+    if (index < 0 || index > 8) return false;          // number keys 1..9
+
+    // Use the game's NATIVE choice-commit path: pressing the choice's number key.
+    // baseLocationEvent is unreliable (it can differ from the live choiceBox event);
+    // ChoiceBox::KeyDown validates requirements and applies the consequence exactly
+    // as a player keypress would. SDLK_1 + index selects choice `index`.
+    return app->gui->choiceBox.KeyDown((SDLKey)((int)SDLKey::SDLK_1 + index));
+}
+
+bool hs_benchmark_fire_weapon(int weapon_slot, int target_ship_id, int target_room_id)
+{
+    Global* g = Global::GetInstance();
+    CApp* app = g->GetCApp();
+    if (!app || !app->gui) return false;
+
+    ShipManager* targetShip = g->GetShipManager(target_ship_id);
+    ShipManager* playerShip = g->GetShipManager(0);
+    if (!targetShip || !playerShip) return false;
+
+    std::vector<ProjectileFactory*> weapons = playerShip->GetWeaponList();
+    if (weapon_slot < 0 || weapon_slot >= (int)weapons.size()) return false;
+    ProjectileFactory* weapon = weapons[weapon_slot];
+    if (!weapon || !weapon->powered) return false;     // skip unpowered
+
+    // Go through WeaponControl::Fire (high-level): it sets the PERSISTENT target
+    // (targets vector + targetId) so autofire keeps re-hitting the room — using the
+    // lower-level ProjectileFactory::Fire fired at no persistent target and missed.
+    WeaponControl& wc = app->gui->combatControl.weapControl;   // value members
+    wc.SelectArmament((unsigned int)weapon_slot);
+
+    Pointf center = targetShip->GetRoomCenter(target_room_id);
+    std::vector<Pointf> points;
+    points.push_back(center);
+    wc.Fire(points, targetShip->iShipId, false);       // sets persistent target on the armed weapon
+    weapon->SetAutoFire(true);                          // keep firing at that target each charge
+    return true;
 }
 
 void hs_benchmark_set_observation_path(const char* path)

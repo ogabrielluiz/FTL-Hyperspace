@@ -470,6 +470,22 @@ const char* hs_benchmark_read_action();
 %rename("benchmark_reload_dev") hs_benchmark_reload_dev;
 void hs_benchmark_reload_dev();
 
+// ftl_bench autonomy: programmatic game start/continue (no human click).
+%rename("benchmark_continue_game") hs_benchmark_continue_game;
+void hs_benchmark_continue_game();
+%rename("benchmark_new_game") hs_benchmark_new_game;
+void hs_benchmark_new_game();
+
+// ftl_bench M3 agent actions (free functions; ints/bools only).
+%rename("benchmark_jump_to_beacon") hs_benchmark_jump_to_beacon;
+bool hs_benchmark_jump_to_beacon(int beacon_index);
+
+%rename("benchmark_choose_event") hs_benchmark_choose_event;
+bool hs_benchmark_choose_event(int index);
+
+%rename("benchmark_fire_weapon") hs_benchmark_fire_weapon;
+bool hs_benchmark_fire_weapon(int weapon_slot, int target_ship_id, int target_room_id);
+
 %rename("version") HS_Version;
 %extend HyperspaceVersion {
     const char* __str__() const {
@@ -1233,6 +1249,10 @@ playerVariableType playerVariables;
 
 %rename("%s") WorldManager::starMap;
 %immutable WorldManager::starMap;
+
+// ftl_bench M3: the current location event (read its choices for the observation).
+%rename("%s") WorldManager::baseLocationEvent;
+%immutable WorldManager::baseLocationEvent;
 
 /*
 These two mehods are not ready: they often cause a crash on Linux. Memory leak is also confirmed.
