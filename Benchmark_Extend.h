@@ -62,5 +62,11 @@ bool hs_benchmark_choose_event(int index);
 // `target_ship_id` (0=player, 1=enemy), and fire. Single-point (laser/missile).
 bool hs_benchmark_fire_weapon(int weapon_slot, int target_ship_id, int target_room_id);
 
+// Leave the current sector from the exit beacon and travel to a random valid next
+// sector (advances map.sector). Returns false unless: at the exit beacon, fuel>=1,
+// NO active enemy (a combat-time transition SIGBUS-crashes the engine), and a valid
+// neighboring sector choice exists. The game's StarMap::OnLoop hook commits it.
+bool hs_benchmark_leave_sector();
+
 // Override the output directory (used by harness fixtures / tests). M2-reserved.
 void hs_benchmark_set_observation_path(const char* path);

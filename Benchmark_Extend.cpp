@@ -320,6 +320,41 @@ bool hs_benchmark_fire_weapon(int weapon_slot, int target_ship_id, int target_ro
     return true;
 }
 
+bool hs_benchmark_leave_sector()
+{
+    Global* g = Global::GetInstance();
+    CApp* app = g->GetCApp();
+    if (!app || !app->world) return false;
+    StarMap& sm = app->world->starMap;                 // value member
+
+    // Must be standing on the sector EXIT beacon (the "Long-Range Beacon").
+    if (!sm.currentLoc || !sm.currentLoc->beacon) return false;
+    if (!sm.currentSector) return false;
+
+    // The exit jump costs fuel, exactly like the game's endButton.
+    ShipManager* player = g->GetShipManager(0);
+    if (!player || player->fuel_count < 1) return false;
+
+    // REFUSE during active combat. Driving the sector transition while a live enemy
+    // ship is present at the exit beacon SIGBUS-crashes the engine (observed at a
+    // PIRATE_BRIBER finish beacon). The agent must clear/kill the enemy first.
+    ShipManager* enemy = g->GetShipManager(1);
+    if (enemy && !enemy->bDestroyed) return false;
+
+    // GetRandomSectorChoice can return -1 (no choice); NeighboringSector validates it
+    // is a real neighbour so the OnLoop commit (SelectNewSector) never indexes garbage.
+    int choice = sm.GetRandomSectorChoice();
+    if (choice < 0 || !sm.NeighboringSector(choice)) return false;
+
+    // Open the sector-choice map and set the choice. The game's StarMap::OnLoop hook
+    // (CustomMap.cpp) commits it next frame: SelectNewSector + AdvanceWorldLevel +
+    // readyToTravel -> travel to the new sector.
+    sm.bOpen = true;
+    sm.bChoosingNewSector = true;
+    sm.finalSectorChoice = choice;
+    return true;
+}
+
 void hs_benchmark_set_observation_path(const char* path)
 {
     observation_directory = (path != nullptr) ? path : "";

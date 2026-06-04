@@ -500,6 +500,9 @@ bool hs_benchmark_choose_event(int index);
 %rename("benchmark_fire_weapon") hs_benchmark_fire_weapon;
 bool hs_benchmark_fire_weapon(int weapon_slot, int target_ship_id, int target_room_id);
 
+%rename("benchmark_leave_sector") hs_benchmark_leave_sector;
+bool hs_benchmark_leave_sector();
+
 %rename("version") HS_Version;
 %extend HyperspaceVersion {
     const char* __str__() const {
