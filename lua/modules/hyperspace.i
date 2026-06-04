@@ -30,6 +30,7 @@
 #include "Misc.h"
 #include "CustomDamage.h"
 #include "CustomLockdowns.h"
+#include "Benchmark_Extend.h"
 
 %}
 
@@ -453,6 +454,12 @@ float font_text_width(freetype::font_data &fontData, const char *str, float size
 float getSkillBonus(int skill, int level);
 int random32();
 void srandom32(unsigned int seed);
+
+// ftl_bench transport binding (Milestone 1): exposes Hyperspace.write_json_observation(str).
+// Matches the free-function style above (srandom32 -> setRandomSeed). Uses const char*
+// (not std::string) since std_string.i is not %included here.
+%rename("write_json_observation") hs_benchmark_write_observation;
+bool hs_benchmark_write_observation(const char* json_str);
 
 %rename("version") HS_Version;
 %extend HyperspaceVersion {
