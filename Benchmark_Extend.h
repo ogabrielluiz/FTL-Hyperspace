@@ -40,6 +40,15 @@ void hs_benchmark_continue_game();   // click Continue (resume the saved run)
 void hs_benchmark_new_game();        // click New Game (start the new-game flow)
 void hs_benchmark_advance_menu();    // step the new-game flow (New Game->CONFIRM->Start)
 
+// Return-to-menu primitives (experimental; the in-game menu command value is
+// found empirically). open the pause menu, set its command, confirm the dialog.
+void hs_benchmark_open_menu();
+void hs_benchmark_set_menu_command(int cmd);
+void hs_benchmark_confirm_menu();
+int  hs_benchmark_menu_button_count();   // # of in-game menu buttons (for inspection)
+const char* hs_benchmark_menu_button_text(int i);  // label of in-game menu button i
+bool hs_benchmark_return_to_menu();      // open menu + select "Main Menu" by label
+
 // --- M3 agent actions (ints only; object lookup done internally) ---
 
 // Jump to connectedLocations[beacon_index] of the current StarMap location.

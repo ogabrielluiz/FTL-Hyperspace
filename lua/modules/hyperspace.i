@@ -477,6 +477,18 @@ void hs_benchmark_continue_game();
 void hs_benchmark_new_game();
 %rename("benchmark_advance_menu") hs_benchmark_advance_menu;
 void hs_benchmark_advance_menu();
+%rename("benchmark_open_menu") hs_benchmark_open_menu;
+void hs_benchmark_open_menu();
+%rename("benchmark_set_menu_command") hs_benchmark_set_menu_command;
+void hs_benchmark_set_menu_command(int cmd);
+%rename("benchmark_confirm_menu") hs_benchmark_confirm_menu;
+void hs_benchmark_confirm_menu();
+%rename("benchmark_menu_button_count") hs_benchmark_menu_button_count;
+int hs_benchmark_menu_button_count();
+%rename("benchmark_menu_button_text") hs_benchmark_menu_button_text;
+const char* hs_benchmark_menu_button_text(int i);
+%rename("benchmark_return_to_menu") hs_benchmark_return_to_menu;
+bool hs_benchmark_return_to_menu();
 
 // ftl_bench M3 agent actions (free functions; ints/bools only).
 %rename("benchmark_jump_to_beacon") hs_benchmark_jump_to_beacon;

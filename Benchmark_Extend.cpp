@@ -178,6 +178,75 @@ void hs_benchmark_advance_menu()
     }
 }
 
+// --- Return-to-menu primitives (experimental) ---
+
+void hs_benchmark_open_menu()
+{
+    CApp* app = Global::GetInstance()->GetCApp();
+    if (!app || !app->gui) return;
+    app->gui->menuBox.Open();
+}
+
+void hs_benchmark_set_menu_command(int cmd)
+{
+    CApp* app = Global::GetInstance()->GetCApp();
+    if (!app || !app->gui) return;
+    app->gui->menuBox.command = cmd;   // CommandGui::OnLoop dispatches this
+}
+
+void hs_benchmark_confirm_menu()
+{
+    CApp* app = Global::GetInstance()->GetCApp();
+    if (!app || !app->gui) return;
+    ConfirmWindow& cd = app->gui->menuBox.confirmDialog;
+    if (!cd.bOpen) return;
+    Globals::Rect& hb = cd.yesButton.hitbox;
+    int cx = hb.x + hb.w / 2, cy = hb.y + hb.h / 2;
+    cd.MouseMove(cx, cy);
+    cd.MouseClick(cx, cy);
+}
+
+int hs_benchmark_menu_button_count()
+{
+    CApp* app = Global::GetInstance()->GetCApp();
+    if (!app || !app->gui) return -1;
+    return (int)app->gui->menuBox.buttons.size();
+}
+
+const char* hs_benchmark_menu_button_text(int i)
+{
+    static std::string buf;
+    buf.clear();
+    CApp* app = Global::GetInstance()->GetCApp();
+    if (!app || !app->gui) return buf.c_str();
+    std::vector<TextButton*>& btns = app->gui->menuBox.buttons;
+    if (i < 0 || i >= (int)btns.size() || !btns[i]) return buf.c_str();
+    buf = btns[i]->label.GetText();
+    return buf.c_str();
+}
+
+// Robust return-to-menu: open the in-game menu, find the "Main Menu" button by its
+// label (case-insensitive), and set its command value (which CommandGui::OnLoop then
+// dispatches). A confirm dialog follows — call benchmark_confirm_menu() after.
+bool hs_benchmark_return_to_menu()
+{
+    CApp* app = Global::GetInstance()->GetCApp();
+    if (!app || !app->gui) return false;
+    MenuScreen& m = app->gui->menuBox;
+    if (!m.bOpen) m.Open();
+    std::vector<TextButton*>& btns = m.buttons;
+    for (int i = 0; i < (int)btns.size() && i < (int)m.commands.size(); ++i) {
+        if (!btns[i]) continue;
+        std::string t = btns[i]->label.GetText();
+        for (char& c : t) { if (c >= 'A' && c <= 'Z') c += 32; }  // lowercase
+        if (t.find("main menu") != std::string::npos) {
+            m.command = m.commands[i];
+            return true;
+        }
+    }
+    return false;
+}
+
 // --- M3 agent actions ---
 
 bool hs_benchmark_jump_to_beacon(int beacon_index)
