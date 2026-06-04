@@ -461,6 +461,15 @@ void srandom32(unsigned int seed);
 %rename("write_json_observation") hs_benchmark_write_observation;
 bool hs_benchmark_write_observation(const char* json_str);
 
+// ftl_bench M2 action channel: Hyperspace.read_json_action() -> string ("" if absent).
+%rename("read_json_action") hs_benchmark_read_action;
+const char* hs_benchmark_read_action();
+
+// ftl_bench dev hot-reload: Hyperspace.benchmark_reload_dev() reloads ftl_bench_dev.lua
+// when a reload marker is present (re-runs it via runLuaString).
+%rename("benchmark_reload_dev") hs_benchmark_reload_dev;
+void hs_benchmark_reload_dev();
+
 %rename("version") HS_Version;
 %extend HyperspaceVersion {
     const char* __str__() const {

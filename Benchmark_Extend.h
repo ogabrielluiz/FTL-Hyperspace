@@ -19,8 +19,20 @@
 // write error (errors logged via the C++ hs_log_file).
 bool hs_benchmark_write_observation(const char* json_str);
 
-// Reserved for M2 (action read channel). Implemented but NOT yet exposed to Lua.
+// Reserved (observation read-back). Implemented but NOT exposed to Lua.
 std::string hs_benchmark_read_observation();
+
+// M2 action channel: reads {getUserFolder()}ftl_agent_action.json and returns its
+// contents, or "" if absent/unreadable. Uses a static buffer so the returned
+// const char* stays valid for the SWIG Lua string typemap. Call at most ONCE per
+// tick (the buffer is overwritten on each call).
+const char* hs_benchmark_read_action();
+
+// Dev hot-reload: if {getUserFolder()}ftl_bench_reload exists, delete it, read
+// {getUserFolder()}ftl_bench_dev.lua, and execute it in the main Lua state via
+// runLuaString. Lets the bridge logic be reloaded live without re-patching or
+// relaunching (the in-.dat bridge is a thin bootstrap that calls this).
+void hs_benchmark_reload_dev();
 
 // Override the output directory (used by harness fixtures / tests). M2-reserved.
 void hs_benchmark_set_observation_path(const char* path);
