@@ -316,7 +316,12 @@ bool hs_benchmark_fire_weapon(int weapon_slot, int target_ship_id, int target_ro
     std::vector<Pointf> points;
     points.push_back(center);
     wc.Fire(points, targetShip->iShipId, false);       // sets persistent target on the armed weapon
-    weapon->SetAutoFire(true);                          // keep firing at that target each charge
+    weapon->SetAutoFire(true);                          // per-weapon autofire flag
+    // GLOBAL autofire ON. Without it a powered+charged+targeted weapon just SITS there
+    // (fire_when_ready stays set but it never releases the shot) -- the "burst laser fully
+    // charged but not firing" bug. SetAutofiring is what the AUTOFIRE button does: every
+    // armed weapon fires the moment it's charged, and re-fires each cooldown.
+    wc.SetAutofiring(true, false);
     return true;
 }
 
