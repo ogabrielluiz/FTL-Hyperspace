@@ -6,6 +6,8 @@
 #include <boost/lexical_cast.hpp>
 #include <cmath>
 #include <cfloat>
+#include <cstdlib>
+#include <string>
 
 bool DefenseDroneFix::active = false;
 float DefenseDroneFix::boxRange[2] = {150.f, 150.f};
@@ -1276,9 +1278,48 @@ HOOK_METHOD(CrewAnimation, OnInit, (const std::string& _race, Pointf position, b
 
 // Fixes time advancement when powering a drone (it can call UpdateCrewmembers if the drone needs a room)
 
+// ftl_bench stabilization: FTL's drone lifecycle SIGBUS/freezes under Rosetta on Apple
+// Silicon (a vtable-corrupt RepairDrone::~RepairDrone in RemoveExcessCrew during a sector
+// crossing's ClearLocation; and an enemy-AI infinite loop in CheckPowerLevels -> PowerDrone
+// -> CrewDrone::SetDeployed -> CrewMember::Restart when a ship deploys a boarding drone).
+// Both stem from ENEMY drone deployment, so when the benchmark sets this env var we refuse
+// to deploy drones on non-player ships. Gated so normal Hyperspace play is untouched.
+static const bool ftl_bench_stabilize_drones = []{
+    const char* e = std::getenv("FTL_BENCH_STABILIZE_DRONES");
+    return e != nullptr && std::string(e) == "1";
+}();
+
+// ftl_bench: refuse to power the ENEMY drone system. The enemy AI's CheckPowerLevels ->
+// ShipSystem::IncreasePower -> DroneSystem::ForceIncreasePower -> PowerDrone -> SetDeployed
+// -> CrewMember::Restart chain hard-FREEZES under Rosetta when a drone-ship deploys a
+// boarding drone. Cutting power to the drone system (iSystemType 4) on enemy ships
+// (iShipId != 0) stops the deploy at the root, so the freeze never starts. CheckPowerLevels
+// handles a system that won't power and moves on (no retry loop). Player drones untouched.
+HOOK_METHOD(ShipSystem, IncreasePower, (int amount, bool force) -> bool)
+{
+    LOG_HOOK("HOOK_METHOD -> ShipSystem::IncreasePower -> Begin (CustomDrones.cpp)\n")
+    if (ftl_bench_stabilize_drones && this->iSystemType == 4 /* SYS_DRONES */ && _shipObj.iShipId != 0)
+    {
+        return false;
+    }
+    return super(amount, force);
+}
+
+// ftl_bench: never CREATE an enemy crew-drone. Confirmed root cause of the jump/sector
+// SIGBUS: a RepairDrone (a CrewDrone) created for the enemy lingers in the global
+// CrewMemberFactory and `RepairDrone::~RepairDrone()` crashes (corrupt vtable under
+// Rosetta) when `CrewMemberFactory::RemoveExcessCrew()` destroys it during the next
+// jump's `WorldManager::ClearLocation()`. If the drone is never created, it never crashes
+// on teardown. The IncreasePower hook above stops the deploy-freeze; this stops the
+// teardown-crash. Returning nullptr is the "couldn't create drone" path FTL already
+// handles (e.g. out of drone parts). Player ships untouched.
 HOOK_METHOD(ShipManager, PowerDrone, (Drone *drone, int roomId, bool userDriven, bool force) -> bool)
 {
     LOG_HOOK("HOOK_METHOD -> ShipManager::PowerDrone -> Begin (CustomDrones.cpp)\n")
+    if (ftl_bench_stabilize_drones && this->iShipId != 0)
+    {
+        return false;   // benchmark: never deploy enemy drones (Rosetta drone-teardown SIGBUS / AI freeze)
+    }
     CFPS *cFPS = G_->GetCFPS();
     float speed = cFPS->SpeedFactor;
     cFPS->SpeedFactor = 0.f;

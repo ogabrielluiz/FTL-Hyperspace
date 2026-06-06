@@ -1,4 +1,6 @@
 #include "CrewMember_Extend.h"
+#include <string>
+#include <cstdlib>
 #include "CrewBox_Extend.h"
 #include "ShipManager_Extend.h"
 #include "CustomCrew.h"
@@ -1912,6 +1914,20 @@ HOOK_METHOD(CrewMember, Restart, () -> void)
 {
     LOG_HOOK("HOOK_METHOD -> CrewMember::Restart -> Begin (CustomCrew.cpp)\n")
     // Occurs when a crewmember is cloned or when a crew drone is deployed/redeployed
+
+    // ftl_bench: when an ENEMY crew drone deploys (boarding drone), this hook's range-for
+    // over ex->crewPowers/powerResources infinite-loops under Rosetta (the drone's extended
+    // vectors are corrupt) -> the game hard-freezes. Skip the HS logic for enemy crew when
+    // the benchmark stabilization flag is set; super() (the real Restart) is unaffected.
+    static const bool ftl_bench_stabilize = []{
+        const char* e = std::getenv("FTL_BENCH_STABILIZE_DRONES");
+        return e != nullptr && std::string(e) == "1";
+    }();
+    if (ftl_bench_stabilize)   // a boarding drone on the player ship has iShipId 0, so do
+    {                          // not filter on ship id -- skip the HS logic for all crew.
+        super();
+        return;
+    }
 
     auto ex = CM_EX(this);
 

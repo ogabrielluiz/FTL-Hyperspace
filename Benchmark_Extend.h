@@ -68,5 +68,30 @@ bool hs_benchmark_fire_weapon(int weapon_slot, int target_ship_id, int target_ro
 // neighboring sector choice exists. The game's StarMap::OnLoop hook commits it.
 bool hs_benchmark_leave_sector();
 
+// Store transactions. read the active store's inventory as JSON
+// ({"buy":[{i,name,price,count}...],"sell":[...]}, "" when not at a store); buy
+// vStoreBoxes[index] / sell vItemBoxes[index] (StoreBox::Purchase handles scrap+item).
+const char* hs_benchmark_store_read();
+bool hs_benchmark_store_buy(int index);
+bool hs_benchmark_store_sell(int index);
+
+// --- Special-system actions (native paths not exposed to Lua) ---
+
+// Fire a BEAM weapon: arm `weapon_slot` and sweep from room_a's center to room_b's center
+// on ship `target_ship_id` (0=player, 1=enemy). Two-point swipe (beams report
+// NumTargetsRequired()==2); room_b==room_a degenerates to a point. Returns false unless the
+// slot is a powered beam. SAFE: builds a BeamWeapon Projectile, never a crew/drone.
+bool hs_benchmark_fire_beam(int weapon_slot, int target_ship_id, int room_a, int room_b);
+
+// Deploy the player's hacking drone at enemy system `target_system_id` and arm the hack.
+// HackingDrone is a SpaceDrone (not a CrewDrone) -> outside the Rosetta teardown SIGBUS class;
+// dedups the space.drones push by pointer-scan so the drone is never double-processed.
+bool hs_benchmark_hack_system(int target_system_id);
+
+// Send (command=1) / recall (command=2) ORGANIC player boarders to/from enemy room
+// `target_room_id` via CompleteShip::InitiateTeleport. Refuses to send if only IsDrone()
+// crew would go (crew-drone teardown is the SIGBUS class); organic crew free safely.
+bool hs_benchmark_teleport_crew(int command, int target_room_id);
+
 // Override the output directory (used by harness fixtures / tests). M2-reserved.
 void hs_benchmark_set_observation_path(const char* path);

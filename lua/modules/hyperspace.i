@@ -503,6 +503,21 @@ bool hs_benchmark_fire_weapon(int weapon_slot, int target_ship_id, int target_ro
 %rename("benchmark_leave_sector") hs_benchmark_leave_sector;
 bool hs_benchmark_leave_sector();
 
+%rename("benchmark_store_read") hs_benchmark_store_read;
+const char* hs_benchmark_store_read();
+%rename("benchmark_store_buy") hs_benchmark_store_buy;
+bool hs_benchmark_store_buy(int index);
+%rename("benchmark_store_sell") hs_benchmark_store_sell;
+bool hs_benchmark_store_sell(int index);
+
+// ftl_bench special-system actions (need native paths not bound to Lua).
+%rename("benchmark_fire_beam") hs_benchmark_fire_beam;
+bool hs_benchmark_fire_beam(int weapon_slot, int target_ship_id, int room_a, int room_b);
+%rename("benchmark_hack_system") hs_benchmark_hack_system;
+bool hs_benchmark_hack_system(int target_system_id);
+%rename("benchmark_teleport_crew") hs_benchmark_teleport_crew;
+bool hs_benchmark_teleport_crew(int command, int target_room_id);
+
 %rename("version") HS_Version;
 %extend HyperspaceVersion {
     const char* __str__() const {
@@ -929,6 +944,8 @@ playerVariableType playerVariables;
 %immutable CommandGui::menu_pause;
 %rename("%s") CommandGui::event_pause;
 %immutable CommandGui::event_pause;
+%rename("%s") CommandGui::gameover;        // ftl_bench: true when the run is over (crew death / ship lost)
+%immutable CommandGui::gameover;
 %rename("%s") CommandGui::upgradeButton;
 %immutable CommandGui::upgradeButton;
 %rename("%s") CommandGui::dangerLocation;
@@ -2029,6 +2046,7 @@ We can expose them once the root cause is identified and the crash is fixed.
 %nodefaultdtor BatterySystem;
 %rename("%s") BatterySystem;
 %rename("%s") BatterySystem::bTurnedOn;
+%rename("%s") BatterySystem::timer;        // ftl_bench: lets Lua timer:Start() the activation window (cf. CloakingSystem::timer)
 %rename("%s") BatterySystem::soundeffect;
 
 %nodefaultctor MindSystem;

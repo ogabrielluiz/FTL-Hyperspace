@@ -1,4 +1,6 @@
 #pragma GCC push_options
+#include <string>
+#include <cstdlib>
 #pragma GCC optimize ("O3")
 
 #include "CrewMember_Extend.h"
@@ -1132,9 +1134,47 @@ HOOK_STATIC_PRIORITY(ShipGenerator, CreateShip, -1000, (const std::string& name,
     return ret;
 }
 
+// ftl_bench: freeing an enemy RepairDrone SIGBUS-crashes under Rosetta (~RepairDrone ->
+// corrupt RepairAnimation vtable). The drone can't be prevented from being created (that
+// infinite-loops ShipGenerator::CreateShip). So when the benchmark flag is set we LEAK the
+// drone crew instead of freeing them: pull drone-type members out of the factory's lists
+// before the real teardown runs, so it never destroys them. Few drones leak (bounded per
+// instance); all non-drone crew are still freed normally. Fixes both crash sites:
+// RemoveExcessCrew (jump's WorldManager::ClearLocation) and Restart (new-game ShipBuilder).
+static bool ftl_bench_drone_stabilize()
+{
+    static const bool on = []{
+        const char* e = std::getenv("FTL_BENCH_STABILIZE_DRONES");
+        return e != nullptr && std::string(e) == "1";
+    }();
+    return on;
+}
+static void ftl_bench_leak_drone_crew(std::vector<CrewMember*>& v)
+{
+    auto isDrone = [](CrewMember* c){ return c != nullptr && c->IsDrone(); };
+    v.erase(std::remove_if(v.begin(), v.end(), isDrone), v.end());
+}
+
+HOOK_METHOD(CrewMemberFactory, Restart, () -> void)
+{
+    LOG_HOOK("HOOK_METHOD -> CrewMemberFactory::Restart -> Begin (StatBoost.cpp)\n")
+    if (ftl_bench_drone_stabilize())
+    {
+        ftl_bench_leak_drone_crew(crewMembers);
+        ftl_bench_leak_drone_crew(lostMembers);
+    }
+    super();
+}
+
 HOOK_METHOD(CrewMemberFactory, RemoveExcessCrew, () -> void)
 {
     LOG_HOOK("HOOK_METHOD -> CrewMemberFactory::RemoveExcessCrew -> Begin (StatBoost.cpp)\n")
+
+    if (ftl_bench_drone_stabilize())
+    {
+        ftl_bench_leak_drone_crew(crewMembers);
+        ftl_bench_leak_drone_crew(lostMembers);
+    }
 
     // RemoveExcessCrew frees dead crew from memory; need to reset stat boosts in case a stat boost references such a crewmember
     super();
@@ -1586,6 +1626,17 @@ HOOK_METHOD(CrewMember, Restart, () -> void)
 {
     LOG_HOOK("HOOK_METHOD -> CrewMember::Restart -> Begin (StatBoost.cpp)\n")
     // Occurs when a crewmember is cloned or when a crew drone is deployed/redeployed
+    // ftl_bench: skip for enemy crew drones (Rosetta-corrupt vectors here infinite-loop on
+    // a boarding-drone deploy -> hard freeze). Gated behind the benchmark stabilize flag.
+    static const bool ftl_bench_stabilize = []{
+        const char* e = std::getenv("FTL_BENCH_STABILIZE_DRONES");
+        return e != nullptr && std::string(e) == "1";
+    }();
+    if (ftl_bench_stabilize)   // skip for all crew (boarding drone on player ship = iShipId 0)
+    {
+        super();
+        return;
+    }
     for (auto& statPair : CM_EX(this)->timedStatBoosts)
     {
         auto& statBoosts = statPair.second;
